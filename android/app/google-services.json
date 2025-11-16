@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1048704826988",
+    "project_id": "thesportswhisperer-d91fd",
+    "storage_bucket": "thesportswhisperer-d91fd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1048704826988:android:2d2d97a4012f686f7ee249",
+        "android_client_info": {
+          "package_name": "com.example.the_sports_whisperer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcVzFemDD4BmZv3Miz-C6eSYP6YnC-GHc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
