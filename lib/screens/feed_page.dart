@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../services/ai_service.dart';
-import 'dart:math';
 
 class FeedPage extends StatefulWidget {
   const FeedPage({super.key});
@@ -11,93 +12,75 @@ class FeedPage extends StatefulWidget {
 
 class _FeedPageState extends State<FeedPage> {
   final AIService _aiService = AIService();
-  final Random _rnd = Random();
-
-  final List<Map<String, dynamic>> _feed = [];
-  final List<String> _fakeUsers = ['Alice', 'Bob', 'Charlie', 'Dana', 'Eli', 'Fiona'];
-
   final TextEditingController _postCtrl = TextEditingController();
   bool _attachAI = false;
   String _aiText = "";
   bool _posting = false;
+  String? _userId;
 
   @override
   void initState() {
     super.initState();
-    _generateFakeFeed(10);
-  }
-
-  void _generateFakeFeed(int count) {
-    final fakePosts = [
-      'Who do you think will win tonight’s game?',
-      'Player X is playing amazing this season!',
-      'Is Team Y overrated?',
-      'Should Team Z rebuild or go all-in?',
-      'Best rookie of the season so far?',
-      'Top 3 clutch moments this week?',
-    ];
-    for (int i = 0; i < count; i++) {
-      _feed.add({
-        'user': _fakeUsers[_rnd.nextInt(_fakeUsers.length)],
-        'post': fakePosts[_rnd.nextInt(fakePosts.length)],
-        'upvotes': _rnd.nextInt(100),
-        'downvotes': _rnd.nextInt(50),
-        'userUpvoted': false,
-        'userDownvoted': false,
-        'timestamp': DateTime.now().subtract(Duration(minutes: _rnd.nextInt(120))),
-      });
-    }
+    final user = FirebaseAuth.instance.currentUser;
+    _userId = user?.uid;
   }
 
   Future<void> _attachAIResponse() async {
-    if (_postCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please type a post first.")),
-      );
-      return;
-    }
+    if (_postCtrl.text.trim().isEmpty) return;
 
     setState(() => _posting = true);
-
     try {
       final aiResponse = await _aiService.askAI(
-          "Generate a short, interesting AI response for this post: ${_postCtrl.text.trim()}");
-      setState(() {
-        _aiText = aiResponse;
-      });
+          "Provide a concise sports-related comment based on: ${_postCtrl.text.trim()}");
+      setState(() => _aiText = aiResponse);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error generating AI response: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Error generating AI response: $e")));
     } finally {
       setState(() => _posting = false);
     }
   }
 
-  void _submitPost() {
-    if (_postCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please type a post first.")),
-      );
-      return;
-    }
+  Future<void> _submitPost() async {
+    if (_postCtrl.text.trim().isEmpty) return;
 
+    if (_attachAI && _posting) return;
+
+    await FirebaseFirestore.instance.collection('posts').add({
+      'user': 'You',
+      'userId': _userId,
+      'post': _attachAI && _aiText.isNotEmpty
+          ? "${_postCtrl.text.trim()}\n\nAI: $_aiText"
+          : _postCtrl.text.trim(),
+      'timestamp': DateTime.now(),
+      'votes': {}, // map of userId -> vote
+    });
+
+    _postCtrl.clear();
     setState(() {
-      _feed.insert(0, {
-        'user': 'You',
-        'post': _attachAI && _aiText.isNotEmpty
-            ? "${_postCtrl.text.trim()}\n\nAI: $_aiText"
-            : _postCtrl.text.trim(),
-        'upvotes': 0,
-        'downvotes': 0,
-        'userUpvoted': false,
-        'userDownvoted': false,
-        'timestamp': DateTime.now(),
-      });
-      _postCtrl.clear();
       _aiText = "";
       _attachAI = false;
     });
+  }
+
+  Future<void> _vote(DocumentReference postRef, Map<String, dynamic> votes, int voteValue) async {
+    if (_userId == null) return;
+
+    final currentVote = votes[_userId] ?? 0;
+    int newVote;
+
+    if (currentVote == voteValue) {
+      newVote = 0; // undo vote
+    } else {
+      newVote = voteValue; // upvote or downvote
+    }
+
+    votes[_userId!] = newVote;
+    await postRef.update({'votes': votes});
+  }
+
+  int _countVotes(Map<String, dynamic> votes, int value) {
+    return votes.values.where((v) => v == value).length;
   }
 
   @override
@@ -106,7 +89,7 @@ class _FeedPageState extends State<FeedPage> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          // New Post Section
+          // New Post
           TextField(
             controller: _postCtrl,
             maxLines: 3,
@@ -120,16 +103,9 @@ class _FeedPageState extends State<FeedPage> {
               Checkbox(
                 value: _attachAI,
                 onChanged: (val) async {
-                  setState(() {
-                    _attachAI = val ?? false;
-                  });
-                  if (_attachAI) {
-                    await _attachAIResponse();
-                  } else {
-                    setState(() {
-                      _aiText = "";
-                    });
-                  }
+                  setState(() => _attachAI = val ?? false);
+                  if (_attachAI) await _attachAIResponse();
+                  if (!_attachAI) setState(() => _aiText = "");
                 },
               ),
               const Text("Attach AI response"),
@@ -159,75 +135,65 @@ class _FeedPageState extends State<FeedPage> {
 
           // Feed
           Expanded(
-            child: ListView.builder(
-              itemCount: _feed.length,
-              itemBuilder: (context, index) {
-                final post = _feed[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    leading: CircleAvatar(child: Text(post['user'][0])),
-                    title: Text(post['user']),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(post['post']),
-                        const SizedBox(height: 4),
-                        Row(
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('posts')
+                  .orderBy('timestamp', descending: true)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final posts = snapshot.data!.docs;
+
+                return ListView.builder(
+                  itemCount: posts.length,
+                  itemBuilder: (context, index) {
+                    final post = posts[index];
+                    final data = post.data()! as Map<String, dynamic>;
+                    final votes = Map<String, dynamic>.from(data['votes'] ?? {});
+                    final upvotes = _countVotes(votes, 1);
+                    final downvotes = _countVotes(votes, -1);
+                    final userVote = votes[_userId] ?? 0;
+
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      child: ListTile(
+                        leading: CircleAvatar(child: Text(data['user'][0])),
+                        title: Text(data['user']),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Upvote
-                            IconButton(
-                              icon: Icon(Icons.thumb_up,
-                                  color: post['userUpvoted'] ? Colors.green : Colors.grey),
-                              onPressed: () {
-                                setState(() {
-                                  if (post['userUpvoted']) {
-                                    post['upvotes']--;
-                                    post['userUpvoted'] = false;
-                                  } else {
-                                    post['upvotes']++;
-                                    post['userUpvoted'] = true;
-                                    if (post['userDownvoted']) {
-                                      post['downvotes']--;
-                                      post['userDownvoted'] = false;
-                                    }
-                                  }
-                                });
-                              },
-                            ),
-                            Text("${post['upvotes']}"),
-                            const SizedBox(width: 16),
-                            // Downvote
-                            IconButton(
-                              icon: Icon(Icons.thumb_down,
-                                  color: post['userDownvoted'] ? Colors.red : Colors.grey),
-                              onPressed: () {
-                                setState(() {
-                                  if (post['userDownvoted']) {
-                                    post['downvotes']--;
-                                    post['userDownvoted'] = false;
-                                  } else {
-                                    post['downvotes']++;
-                                    post['userDownvoted'] = true;
-                                    if (post['userUpvoted']) {
-                                      post['upvotes']--;
-                                      post['userUpvoted'] = false;
-                                    }
-                                  }
-                                });
-                              },
-                            ),
-                            Text("${post['downvotes']}"),
-                            const SizedBox(width: 16),
-                            Text(
-                              "• ${_formatTime(post['timestamp'])}",
-                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            Text(data['post']),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: Icon(Icons.thumb_up,
+                                      color: userVote == 1 ? Colors.green : Colors.grey),
+                                  onPressed: () => _vote(post.reference, votes, 1),
+                                ),
+                                Text("$upvotes"),
+                                const SizedBox(width: 16),
+                                IconButton(
+                                  icon: Icon(Icons.thumb_down,
+                                      color: userVote == -1 ? Colors.red : Colors.grey),
+                                  onPressed: () => _vote(post.reference, votes, -1),
+                                ),
+                                Text("$downvotes"),
+                                const SizedBox(width: 16),
+                                Text(
+                                  "• ${_formatTime((data['timestamp'] as Timestamp).toDate())}",
+                                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
