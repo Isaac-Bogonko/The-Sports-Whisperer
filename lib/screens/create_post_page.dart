@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import '../services/ai_service.dart';
-import '../services/auth_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/ai_service.dart';
+import 'homepage.dart';
 
 class CreatePostPage extends StatefulWidget {
   const CreatePostPage({super.key});
@@ -11,138 +12,163 @@ class CreatePostPage extends StatefulWidget {
 }
 
 class _CreatePostPageState extends State<CreatePostPage> {
-  final TextEditingController _postController = TextEditingController();
-  final AIService _aiService = AIService();
-  final AuthService _auth = AuthService();
+  final TextEditingController _postCtrl = TextEditingController();
+  final AIService _ai = AIService();
 
-  bool _loading = false;
-  bool _attachAI = false; // Toggle for AI response
+  bool attachAI = false;
+  bool loadingAI = false;
+  String? aiResponse;
 
-  void _submitPost() async {
-    final postText = _postController.text.trim();
-    if (postText.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please type a post.')),
-      );
-      return;
-    }
+  String username = '';
+  String? userId;
 
-    setState(() => _loading = true);
+  @override
+  void initState() {
+    super.initState();
+    _loadUserInfo();
+  }
 
+  Future<void> _loadUserInfo() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    userId = user.uid;
     try {
-      String? aiResponse;
-      if (_attachAI) {
-        aiResponse = await _aiService.generateQuestion(
-          "Generate a short, relevant AI response for this post: \"$postText\""
-        );
+      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (doc.exists) {
+        setState(() {
+          username = doc.data()?['username'] ?? user.email ?? 'Anonymous';
+        });
+      } else {
+        setState(() {
+          username = user.email ?? 'Anonymous';
+        });
       }
-
-      final user = _auth.currentUser;
-      if (user == null) throw Exception("No logged-in user.");
-
-      // Save to Firestore
-      await FirebaseFirestore.instance.collection('posts').add({
-        'userId': user.uid,
-        'email': user.email,
-        'content': postText,
-        'aiResponse': aiResponse,
-        'timestamp': FieldValue.serverTimestamp(),
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Post submitted!')),
-      );
-      _postController.clear();
-      setState(() => _attachAI = false);
-
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
-    } finally {
-      setState(() => _loading = false);
+      setState(() {
+        username = user.email ?? 'Anonymous';
+      });
+      print("Error loading user info: $e");
     }
   }
 
-  void _askAI() async {
-    if (_postController.text.trim().isEmpty) return;
+  Future<void> _generateAIResponse() async {
+    if (_postCtrl.text.trim().isEmpty) return;
 
-    setState(() => _loading = true);
+    setState(() => loadingAI = true);
     try {
-      final aiText = await _aiService.generateQuestion(
-        "Generate a short, relevant AI response for this post: \"${_postController.text}\""
+      final res = await _ai.askAI(
+        "Provide a helpful sports-related opinion or analysis based on: ${_postCtrl.text}"
       );
-      setState(() => _postController.text += "\n\nAI: $aiText");
+      setState(() => aiResponse = res);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error generating AI response: $e')),
+        SnackBar(content: Text("AI Error: $e")),
       );
-    } finally {
-      setState(() => _loading = false);
+    }
+    setState(() => loadingAI = false);
+  }
+
+  Future<void> _submitPost() async {
+    final text = _postCtrl.text.trim();
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text("Write something first")));
+      return;
+    }
+
+    if (attachAI && loadingAI) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text("Wait for AI response to finish")));
+      return;
+    }
+
+    try {
+      await FirebaseFirestore.instance.collection('posts').add({
+        'user': username,
+        'userId': userId,
+        'post': text,
+        'ai': aiResponse,
+        'timestamp': DateTime.now(),
+        'upvotes': 0,
+        'downvotes': 0,
+      });
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomePage()),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Error posting: $e")));
     }
   }
 
   @override
+  void dispose() {
+    _postCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            "Create a Post",
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _postController,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              hintText: "What's on your mind?",
-              border: OutlineInputBorder(),
+    return Scaffold(
+      appBar: AppBar(title: const Text("Create Post")),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            TextField(
+              controller: _postCtrl,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: "What’s on your mind?",
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Checkbox(
-                value: _attachAI,
-                onChanged: (val) {
-                  setState(() => _attachAI = val ?? false);
-                },
-              ),
-              const Text("Attach AI response"),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _loading ? null : _submitPost,
-                  child: _loading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text("Post"),
+
+            Row(
+              children: [
+                Checkbox(
+                  value: attachAI,
+                  onChanged: (val) {
+                    setState(() {
+                      attachAI = val!;
+                    });
+                    if (val == true) {
+                      _generateAIResponse();
+                    } else {
+                      setState(() => aiResponse = null);
+                    }
+                  },
                 ),
-              ),
-              const SizedBox(width: 12),
-              if (_attachAI)
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _loading ? null : _askAI,
-                    child: const Text("Preview AI"),
-                  ),
+                const Text("Attach AI Response"),
+              ],
+            ),
+
+            if (attachAI)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-            ],
-          ),
-        ],
+                child: loadingAI
+                    ? const Text("AI is thinking...")
+                    : Text(aiResponse ?? "AI will respond soon"),
+              ),
+
+            const SizedBox(height: 16),
+
+            ElevatedButton(
+              onPressed: loadingAI ? null : _submitPost,
+              child: const Text("Post"),
+            ),
+          ],
+        ),
       ),
     );
   }

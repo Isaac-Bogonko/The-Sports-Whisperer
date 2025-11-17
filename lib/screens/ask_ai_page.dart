@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/ai_service.dart';
 
 class ForYouPage extends StatefulWidget {
   const ForYouPage({super.key});
@@ -12,18 +13,33 @@ class _ForYouPageState extends State<ForYouPage> {
   String _aiResponse = "Ask a sports question and the AI’s answer will appear here.";
   String? _lastQuestion;
 
-  void _onAskPressed() {
-    final question = _questionController.text.trim();
+  void _onAskPressed() async {
+  final question = _questionController.text.trim();
+
+  if (question.isEmpty) {
+    setState(() => _aiResponse = "Please type a question first.");
+    return;
+  }
+
+  setState(() {
+    _aiResponse = "Thinking...";
+    _lastQuestion = question;
+  });
+
+  try {
+    final aiService = AIService();
+    final answer = await aiService.askAI(question);
+
     setState(() {
-      if (question.isEmpty) {
-        _aiResponse = "Please type a question first.";
-        _lastQuestion = null;
-      } else {
-        _lastQuestion = question;
-        _aiResponse = "Demo AI response for:\n\n\"$question\"\n\n(Real AI backend not connected yet)";
-      }
+      _aiResponse = answer;
+    });
+  } catch (e) {
+    setState(() {
+      _aiResponse = "Error contacting AI: $e";
     });
   }
+}
+
 
   @override
   Widget build(BuildContext context) {
