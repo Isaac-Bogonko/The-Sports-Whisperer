@@ -1,13 +1,23 @@
 {
   "project_info": {
+<<<<<<< HEAD
     "project_number": "73291074202",
     "project_id": "the-sports-whisperer",
     "storage_bucket": "the-sports-whisperer.firebasestorage.app"
+=======
+    "project_number": "1048704826988",
+    "project_id": "thesportswhisperer-d91fd",
+    "storage_bucket": "thesportswhisperer-d91fd.firebasestorage.app"
+>>>>>>> 7a9d9ee7fe1496ab5f911e61ea046edab393fe79
   },
   "client": [
     {
       "client_info": {
+<<<<<<< HEAD
         "mobilesdk_app_id": "1:73291074202:android:4dcbe50dd2f56e4f15ed23",
+=======
+        "mobilesdk_app_id": "1:1048704826988:android:2d2d97a4012f686f7ee249",
+>>>>>>> 7a9d9ee7fe1496ab5f911e61ea046edab393fe79
         "android_client_info": {
           "package_name": "com.example.the_sports_whisperer"
         }
@@ -15,7 +25,11 @@
       "oauth_client": [],
       "api_key": [
         {
+<<<<<<< HEAD
           "current_key": "AIzaSyCiNx88pBupUibmb6EYCQRVhvfmId0LkuQ"
+=======
+          "current_key": "AIzaSyDcVzFemDD4BmZv3Miz-C6eSYP6YnC-GHc"
+>>>>>>> 7a9d9ee7fe1496ab5f911e61ea046edab393fe79
         }
       ],
       "services": {
