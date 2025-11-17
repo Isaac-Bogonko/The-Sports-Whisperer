@@ -45,104 +45,125 @@ class _HomePageState extends State<HomePage> {
 // Placeholder pages → REAL PAGES
 
 // 1) For You = Ask AI homepage
-class ForYouPage extends StatefulWidget {
+class ForYouPage extends StatelessWidget {
   const ForYouPage({super.key});
 
   @override
-  State<ForYouPage> createState() => _ForYouPageState();
-}
-
-class _ForYouPageState extends State<ForYouPage> {
-  final TextEditingController _questionController = TextEditingController();
-
-  String _aiResponse =
-      "Ask a sports question and the AI’s answer will appear here.";
-  String? _lastQuestion;
-
-  void _onAskPressed() {
-    final question = _questionController.text.trim();
-
-    setState(() {
-      if (question.isEmpty) {
-        _aiResponse = "Please type a question first.";
-        _lastQuestion = null;
-      } else {
-        _lastQuestion = question;
-        _aiResponse =
-            "Demo AI response for:\n\n\"$question\"\n\n(The real AI call will be wired up by the backend teammate.)";
-      }
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            "Ask the Sports Whisperer",
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            "Type any sports-related question (strategy, stats, predictions, etc.) "
-            "and send it to the AI.",
-          ),
-          const SizedBox(height: 16),
+    // Demo feed data – these are just fake accounts & posts
+    final posts = [
+      {
+        "name": "ClutchTalk",
+        "handle": "@clutchtalk23",
+        "time": "2h ago",
+        "content":
+            "Hot take: The Kings are one elite defender away from being a real contender.",
+        "likes": 124
+      },
+      {
+        "name": "HoopsNerd",
+        "handle": "@hoopsnerd",
+        "time": "3h ago",
+        "content":
+            "Is Player X actually overrated or just used wrong in that system?",
+        "likes": 89
+      },
+      {
+        "name": "GridironGuru",
+        "handle": "@gridironguru",
+        "time": "5h ago",
+        "content":
+            "If Team B loses this week, do they blow it up or run it back one more year?",
+        "likes": 47
+      },
+      {
+        "name": "StatsOverHype",
+        "handle": "@statsoverhype",
+        "time": "1d ago",
+        "content":
+            "Advanced stats say Player Y is top 5 at his position, but nobody talks about him.",
+        "likes": 203
+      },
+    ];
 
-          // Question input
-          TextField(
-            controller: _questionController,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: "Example: Who is more clutch, Player A or Player B?",
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: posts.length,
+      itemBuilder: (context, index) {
+        final post = posts[index];
 
-          // Ask button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _onAskPressed,
-              child: const Text("Ask AI"),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          const Text(
-            "AI Response:",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-
-          // Response area
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey),
-              ),
-              child: SingleChildScrollView(
-                child: Text(
-                  _lastQuestion == null
-                      ? _aiResponse
-                      : "Q: $_lastQuestion\n\n$_aiResponse",
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // User row
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      child: Icon(Icons.person),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          post["name"] as String,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          "${post["handle"]} • ${post["time"]}",
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
+                const SizedBox(height: 8),
+
+                // Post content
+                Text(
+                  post["content"] as String,
+                  style: const TextStyle(fontSize: 15),
+                ),
+                const SizedBox(height: 8),
+
+                // Actions row
+                Row(
+                  children: [
+                    Icon(Icons.favorite_border, size: 18, color: Colors.grey[700]),
+                    const SizedBox(width: 4),
+                    Text(
+                      "${post["likes"]} likes",
+                      style: TextStyle(
+                        color: Colors.grey[700],
+                        fontSize: 12,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(Icons.mode_comment_outlined,
+                        size: 18, color: Colors.grey[700]),
+                    const SizedBox(width: 16),
+                    Icon(Icons.share_outlined,
+                        size: 18, color: Colors.grey[700]),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
+
 
 // 2) Trending page – simple static trending list for now
 class TrendingPage extends StatelessWidget {
@@ -176,8 +197,35 @@ class TrendingPage extends StatelessWidget {
 }
 
 // 3) Create Post – simple stub where user would type a question/post
-class CreatePostPage extends StatelessWidget {
+class CreatePostPage extends StatefulWidget {
   const CreatePostPage({super.key});
+
+  @override
+  State<CreatePostPage> createState() => _CreatePostPageState();
+}
+
+class _CreatePostPageState extends State<CreatePostPage> {
+  final TextEditingController _questionController = TextEditingController();
+
+  String _aiResponse =
+      "Ask a sports question here and a demo AI response will appear below.";
+  String? _lastQuestion;
+
+  void _onAskAI() {
+    final question = _questionController.text.trim();
+
+    setState(() {
+      if (question.isEmpty) {
+        _aiResponse = "Please type a question before asking the AI.";
+        _lastQuestion = null;
+      } else {
+        _lastQuestion = question;
+        _aiResponse =
+            "Demo AI response for:\n\n\"$question\"\n\n"
+            "(In the real app, this would be replaced by an actual AI-generated answer.)";
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -187,25 +235,71 @@ class CreatePostPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "Create a Post",
+            "Create a Post / Ask the AI",
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 12),
-          const Text("Write a question or take to share with the community."),
+          const SizedBox(height: 8),
+          const Text(
+            "Write a sports question or hot take. You can also send it to the AI "
+            "to get a suggested answer or analysis.",
+          ),
           const SizedBox(height: 16),
-          const TextField(
-            maxLines: 5,
-            decoration: InputDecoration(
-              hintText: "What’s your hot take?",
+
+          // Question input
+          TextField(
+            controller: _questionController,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              hintText: "Example: Who is more clutch, Player A or Player B?",
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: null, // will be wired to backend later
-              child: const Text("Post (demo only)"),
+
+          // Buttons row
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _onAskAI,
+                  icon: const Icon(Icons.smart_toy),
+                  label: const Text("Ask AI"),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: null, // later: backend teammate can hook this up
+                  icon: const Icon(Icons.send),
+                  label: const Text("Post (demo)"),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          const Text(
+            "AI Suggested Response:",
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey),
+              ),
+              child: SingleChildScrollView(
+                child: Text(
+                  _lastQuestion == null
+                      ? _aiResponse
+                      : "Q: $_lastQuestion\n\n$_aiResponse",
+                ),
+              ),
             ),
           ),
         ],
@@ -213,6 +307,7 @@ class CreatePostPage extends StatelessWidget {
     );
   }
 }
+
 
 // 4) Notifications – basic placeholder list
 class NotificationsPage extends StatelessWidget {
